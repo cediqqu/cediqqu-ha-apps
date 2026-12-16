@@ -1,0 +1,52 @@
+name: Check upstream app releases
+
+on:
+  schedule:
+    - cron: "23 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      app:
+        description: "App slug from .github/upstreams.json (empty = all apps)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: check-upstream-releases
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Check releases and update App versions
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Configure git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Check upstream releases and update Apps
+        env:
+          INPUT_APP: ${{ inputs.app }}
+        run: |
+          args=(--commit)
+          if [ -n "${INPUT_APP}" ]; then
+            args+=(--app "${INPUT_APP}")
+          fi
+          python3 scripts/check_upstream.py "${args[@]}"
+
+      - name: Push changes
+        run: git push

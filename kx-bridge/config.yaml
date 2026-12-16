@@ -1,0 +1,32 @@
+name: "KX-Bridge"
+version: "1.0.0-rc2"
+slug: "kx_bridge"
+description: "Moonraker-compatible bridge for the Anycubic Kobra X with a built-in web UI"
+url: "https://gitea.it-drui.de/viewit/KX-Bridge-Release"
+arch:
+  - aarch64
+  - amd64
+init: true
+startup: application
+boot: auto
+stage: stable
+image: "gitea.it-drui.de/viewit/kx-bridge"
+webui: "http://[HOST]:[PORT:7125]"
+watchdog: "tcp://[HOST]:[PORT:7125]"
+ports:
+  "7125/tcp": 7125
+  "7126/tcp": null
+  "7127/tcp": null
+  "7128/tcp": null
+  "7129/tcp": null
+  "7130/tcp": null
+map:
+  - type: data
+    path: /app/data
+  - type: app_config
+    path: /app/config
+    read_only: false
+backup: cold
+backup_exclude:
+  - "gcodes/*"
+  - "kx-bridge.db*"

@@ -1,0 +1,17 @@
+{
+  "apps": {
+    "kx-bridge": {
+      "release_api": "https://gitea.it-drui.de/api/v1/repos/viewit/KX-Bridge-Release/releases?limit=50",
+      "tag_prefix": "v",
+      "registry": "gitea.it-drui.de",
+      "repository": "viewit/kx-bridge",
+      "image": "gitea.it-drui.de/viewit/kx-bridge",
+      "include_prereleases": false,
+      "required_platforms": [
+        "linux/amd64",
+        "linux/arm64"
+      ],
+      "release_url_template": "https://gitea.it-drui.de/viewit/KX-Bridge-Release/releases/tag/{tag}"
+    }
+  }
+}

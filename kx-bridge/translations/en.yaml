@@ -1,0 +1,7 @@
+network:
+  "7125/tcp": "Web interface and Moonraker API for the first printer (used by OrcaSlicer)"
+  "7126/tcp": "Web interface and API for the second printer (optional)"
+  "7127/tcp": "Web interface and API for the third printer (optional)"
+  "7128/tcp": "Web interface and API for the fourth printer (optional)"
+  "7129/tcp": "Web interface and API for the fifth printer (optional)"
+  "7130/tcp": "Web interface and API for the sixth printer (optional)"
