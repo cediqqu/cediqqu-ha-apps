@@ -13,6 +13,30 @@
         "linux/arm64"
       ],
       "release_url_template": "https://gitea.it-drui.de/viewit/KX-Bridge-Release/releases/tag/{tag}"
+    },
+    "opengym": {
+      "release_api": "https://api.github.com/repos/DuarteSantos8/openGym/releases?per_page=20",
+      "tag_prefix": "v",
+      "images": [
+        {
+          "name": "opengym-web",
+          "registry": "ghcr.io",
+          "repository": "duartesantos8/opengym-web"
+        },
+        {
+          "name": "opengym-api",
+          "registry": "ghcr.io",
+          "repository": "duartesantos8/opengym-api"
+        }
+      ],
+      "upstream_image": "ghcr.io/duartesantos8/opengym-web",
+      "app_image": "ghcr.io/cediqqu/opengym-ha",
+      "include_prereleases": false,
+      "required_platforms": [
+        "linux/amd64",
+        "linux/arm64"
+      ],
+      "release_url_template": "https://github.com/DuarteSantos8/openGym/releases/tag/{tag}"
     }
   }
 }

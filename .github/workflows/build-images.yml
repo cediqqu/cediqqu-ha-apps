@@ -73,6 +73,11 @@ jobs:
               --cache-to "type=gha,mode=max,scope=${app}" \
               -t "${image}:${version}" \
               "${app}"
+            if [ -x "${app}/tests/smoke.sh" ]; then
+              echo "Running smoke test for ${app}:${version}"
+              docker pull "${image}:${version}"
+              IMAGE="${image}:${version}" "${app}/tests/smoke.sh"
+            fi
             built=1
           done <<< "${apps}"
           if [ "${built}" -eq 0 ]; then

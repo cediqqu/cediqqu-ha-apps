@@ -1,0 +1,24 @@
+configuration:
+  origin:
+    name: "URL de Home Assistant (origin)"
+    description: "Dirección exacta con la que abres Home Assistant, p. ej. http://192.168.1.50:8123 o https://ha.example.com. Se usa para las passkeys (RP ID) y la comprobación de origen. Sin ruta y sin barra final."
+  password_login:
+    name: "Activar inicio de sesión con contraseña"
+    description: "Permite iniciar sesión o crear un perfil con contraseña además de las passkeys. Recomendado si abres Home Assistant por HTTP local, porque las passkeys necesitan HTTPS (o localhost)."
+  first_user_admin:
+    name: "El primer perfil es administrador"
+    description: "El primer perfil creado en esta instancia se convierte en administrador (panel de administración, invitaciones, restablecer contraseñas)."
+  allow_guest:
+    name: "Permitir modo invitado"
+    description: "Muestra «Continuar sin cuenta». Los datos de invitado se quedan solo en ese navegador."
+  invite_only:
+    name: "Exigir código de invitación"
+    description: "Solo permite crear perfiles nuevos con un código de invitación generado desde el panel de administración. Crea tu propio perfil antes de activarlo."
+  default_lang:
+    name: "Idioma por defecto (opcional)"
+    description: "Código de idioma para visitantes nuevos, p. ej. es, en, de, fr, pt-BR. Vacío usa el idioma del navegador."
+  rp_name:
+    name: "Nombre visible de la passkey"
+    description: "Nombre que muestra el navegador o sistema operativo en el diálogo de la passkey."
+network:
+  "8080/tcp": "Acceso web directo para la app móvil de openGym (Android por HTTP en tu LAN; se recomienda HTTPS para iPhone/iPad y acceso remoto)"

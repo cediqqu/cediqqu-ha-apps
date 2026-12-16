@@ -42,6 +42,7 @@ jobs:
       - name: Check upstream releases and update App files
         env:
           INPUT_APP: ${{ inputs.app }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           args=()
           if [ -n "${INPUT_APP}" ]; then
@@ -100,6 +101,11 @@ jobs:
               --cache-to "type=gha,mode=max,scope=${app}" \
               -t "${image}:${version}" \
               "${app}"
+            if [ -x "${app}/tests/smoke.sh" ]; then
+              echo "Running smoke test for ${app}:${version}"
+              docker pull "${image}:${version}"
+              IMAGE="${image}:${version}" "${app}/tests/smoke.sh"
+            fi
           done < "$RUNNER_TEMP/builds.txt"
 
       - name: Commit updated App versions

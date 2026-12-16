@@ -77,8 +77,16 @@ def http_get(
     raise UpdateError(f"GET {url} failed: {last_error}")
 
 
-def fetch_json(url: str) -> Any:
-    status, _, body = http_get(url, headers={"Accept": "application/json"})
+def fetch_json(url: str, headers: dict[str, str] | None = None) -> Any:
+    request_headers = {"Accept": "application/json"}
+    if urllib.parse.urlsplit(url).hostname == "api.github.com":
+        request_headers["Accept"] = "application/vnd.github+json"
+        token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+        if token:
+            request_headers["Authorization"] = f"Bearer {token}"
+    if headers:
+        request_headers.update(headers)
+    status, _, body = http_get(url, headers=request_headers)
     if status != 200:
         snippet = body.decode("utf-8", "replace")[:300].strip()
         raise UpdateError(f"GET {url} returned HTTP {status}: {snippet}")
@@ -200,34 +208,65 @@ def manifest_platforms(
     return platforms
 
 
-def verify_registry_tag(cfg: dict[str, Any], tag: str) -> None:
-    repository = cfg["repository"]
+def registry_targets(cfg: dict[str, Any]) -> list[dict[str, Any]]:
+    """Return the upstream image(s) whose tags must exist for a release."""
+    images = cfg.get("images")
+    if isinstance(images, list) and images:
+        targets: list[dict[str, Any]] = []
+        for image in images:
+            if not isinstance(image, dict):
+                raise UpdateError("invalid entry in 'images'")
+            if not image.get("registry") or not image.get("repository"):
+                raise UpdateError(
+                    f"entry in 'images' needs registry and repository: {image!r}"
+                )
+            target = dict(image)
+            target.setdefault(
+                "required_platforms", cfg.get("required_platforms") or []
+            )
+            targets.append(target)
+        return targets
+    if cfg.get("registry") and cfg.get("repository"):
+        return [dict(cfg)]
+    raise UpdateError("no registry/repository or images configured")
+
+
+def verify_single_registry_tag(target: dict[str, Any], tag: str) -> None:
+    repository = target["repository"]
     status, _, body = registry_get(
-        cfg,
+        target,
         f"/v2/{repository}/manifests/{urllib.parse.quote(tag, safe='')}",
         accept=MANIFEST_ACCEPT,
     )
+    label = (
+        target.get("upstream_image")
+        or target.get("image")
+        or f"{target['registry']}/{repository}"
+    )
     if status != 200:
         snippet = body.decode("utf-8", "replace")[:200].strip()
-        upstream_image = cfg.get("upstream_image") or cfg.get("image") or repository
         raise UpdateError(
-            f"Image tag {upstream_image}:{tag} is not available in the registry "
+            f"Image tag {label}:{tag} is not available in the registry "
             f"(HTTP {status}): {snippet}"
         )
     try:
         manifest = json.loads(body.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise UpdateError(f"Manifest for {tag} is not JSON: {exc}") from exc
+        raise UpdateError(f"Manifest for {label}:{tag} is not JSON: {exc}") from exc
 
-    platforms = manifest_platforms(cfg, manifest)
-    required = set(cfg.get("required_platforms") or [])
+    platforms = manifest_platforms(target, manifest)
+    required = set(target.get("required_platforms") or [])
     missing = sorted(required - platforms)
     if missing:
-        upstream_image = cfg.get("upstream_image") or cfg.get("image") or repository
         raise UpdateError(
-            f"Image tag {upstream_image}:{tag} is missing required platforms: "
+            f"Image tag {label}:{tag} is missing required platforms: "
             f"{', '.join(missing)} (found: {', '.join(sorted(platforms)) or 'none'})"
         )
+
+
+def verify_registry_tag(cfg: dict[str, Any], tag: str) -> None:
+    for target in registry_targets(cfg):
+        verify_single_registry_tag(target, tag)
 
 
 def select_release(cfg: dict[str, Any]) -> dict[str, Any]:

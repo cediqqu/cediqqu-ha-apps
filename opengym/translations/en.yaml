@@ -1,0 +1,24 @@
+configuration:
+  origin:
+    name: "Home Assistant URL (origin)"
+    description: "Exact address you use to open Home Assistant, e.g. http://192.168.1.50:8123 or https://ha.example.com. Used for passkey sign-in (RP ID) and origin checks. No path and no trailing slash."
+  password_login:
+    name: "Enable password sign-in"
+    description: "Lets people sign in or create a profile with a password next to passkeys. Recommended when Home Assistant is opened over plain HTTP, because passkeys require HTTPS (or localhost)."
+  first_user_admin:
+    name: "First profile becomes admin"
+    description: "The first profile created on this instance becomes its admin (admin dashboard, invites, password resets)."
+  allow_guest:
+    name: "Allow guest mode"
+    description: "Show 'Continue without account'. Guest data stays only in that browser."
+  invite_only:
+    name: "Require invite code"
+    description: "Only allow new profiles with an invite code generated from the admin dashboard. Create your own profile before enabling this."
+  default_lang:
+    name: "Default language (optional)"
+    description: "Language code for new visitors, e.g. en, es, de, fr, pt-BR. Empty uses the browser language."
+  rp_name:
+    name: "Passkey display name"
+    description: "Name shown by the browser or operating system in the passkey prompt."
+network:
+  "8080/tcp": "Direct web access for the openGym mobile app (Android over HTTP on your LAN; HTTPS recommended for iPhone/iPad and remote access)"

@@ -10,9 +10,10 @@ Each App packages an upstream Docker image for Home Assistant. Apps can either u
 
 ## Apps
 
-| App | Description | Web UI / sidebar | API / optional ports |
+| App | Description | Web UI / sidebar | Direct / API ports |
 | --- | --- | --- | --- |
 | [KX-Bridge](kx-bridge/README.md) | Moonraker-compatible bridge for the Anycubic Kobra X with a built-in web UI, for use with OrcaSlicer. | Ingress panel + **Show in sidebar** | `7125/tcp`, optional `7126-7130/tcp` for additional printers |
+| [openGym](opengym/README.md) | Self-hosted gym and body-weight tracker with routines, progress tracking, passkeys and mobile apps. | Ingress panel + **Show in sidebar** | `8080/tcp` for the openGym mobile app (and direct LAN access) |
 
 ## Installation
 
@@ -26,10 +27,10 @@ There is no need to add a repository secret or token: the repository and the ref
 
 ## How updates work
 
-- `.github/upstreams.json` describes, for each App, where to find the upstream releases and the container image to verify.
-- [`scripts/check_upstream.py`](scripts/check_upstream.py) checks the newest stable release, strips the configured tag prefix (for KX-Bridge, `v1.0.0-rc2` becomes image tag `1.0.0-rc2`), verifies the tag exists in the registry with the required platforms, and updates the App `config.yaml` version plus its `CHANGELOG.md` with the upstream release notes.
-- [`.github/workflows/check-upstreams.yml`](.github/workflows/check-upstreams.yml) runs the script every 6 hours and on manual dispatch. If an updated App folder contains a `Dockerfile`, it first builds and pushes the wrapper image (`<image>:<version>`, linux/amd64 + linux/arm64, build arg `BUILD_VERSION`) to GitHub Container Registry, and only then commits and pushes the version bump. That way users never see an update whose image does not exist yet.
-- [`.github/workflows/build-images.yml`](.github/workflows/build-images.yml) builds and pushes wrapper images for the current `config.yaml` versions on manual dispatch (used for the first publish or after changing wrapper files and bumping the App version).
+- `.github/upstreams.json` describes, for each App, where to find the upstream releases and which container image(s) to verify (a single `registry`/`repository` or an `images` list for multi-container upstream projects such as openGym's web + api images).
+- [`scripts/check_upstream.py`](scripts/check_upstream.py) checks the newest stable release, strips the configured tag prefix (for KX-Bridge, `v1.0.0-rc2` becomes image tag `1.0.0-rc2`; for openGym, `v1.4.7` becomes `1.4.7`), verifies every required upstream image tag exists with the required platforms, and updates the App `config.yaml` version plus its `CHANGELOG.md` with the upstream release notes.
+- [`.github/workflows/check-upstreams.yml`](.github/workflows/check-upstreams.yml) runs the script every 6 hours and on manual dispatch. If an updated App folder contains a `Dockerfile`, it first builds and pushes the wrapper image (`<image>:<version>`, linux/amd64 + linux/arm64, build arg `BUILD_VERSION`) to GitHub Container Registry, runs `tests/smoke.sh` when the App provides one, and only then commits and pushes the version bump. That way users never see an update whose image does not exist or fails basic checks.
+- [`.github/workflows/build-images.yml`](.github/workflows/build-images.yml) builds, tests and pushes wrapper images for the current `config.yaml` versions on manual dispatch (used for the first publish or after changing wrapper files and bumping the App version).
 
 ## Ingress / sidebar support in Apps
 
@@ -70,4 +71,4 @@ New apps should either use an upstream image with native ingress support or foll
 
 ## License
 
-The packaging files in this repository are licensed under the [MIT License](LICENSE). The referenced container images are separate projects under their own licenses. In particular, [KX-Bridge](https://gitea.it-drui.de/viewit/KX-Bridge-Release) is developed by viewit and licensed under GPL-3.0; this repository only packages the upstream image and uses its logo with attribution.
+The packaging files in this repository are licensed under the [MIT License](LICENSE). The referenced container images are separate projects under their own licenses. In particular, [KX-Bridge](https://gitea.it-drui.de/viewit/KX-Bridge-Release) is developed by viewit and licensed under GPL-3.0, and [openGym](https://github.com/DuarteSantos8/openGym) is licensed under AGPL-3.0 (its exercise media has its own upstream license and notice). This repository only packages the upstream images and uses their icons with attribution.
