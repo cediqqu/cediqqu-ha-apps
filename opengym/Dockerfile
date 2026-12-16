@@ -11,7 +11,7 @@ FROM ghcr.io/duartesantos8/opengym-web:${BUILD_VERSION}
 USER root
 
 # Runtime libraries for the Node binary copied from the api image.
-RUN apk add --no-cache libstdc++ libgcc ca-certificates \
+RUN apk add --no-cache libstdc++ libgcc libatomic ca-certificates \
     && mkdir -p /coach-auth
 
 COPY --from=api /usr/local/bin/node /usr/local/bin/node
