@@ -40,11 +40,22 @@ jobs:
           INPUT_APP: ${{ inputs.app }}
         run: |
           set -euo pipefail
+          apps=$(python3 -c "import json; print('\n'.join(json.load(open('.github/upstreams.json'))['apps']))")
+          if [ -n "${INPUT_APP}" ]; then
+            if ! printf '%s\n' "${apps}" | grep -qx "${INPUT_APP}"; then
+              echo "error: unknown App '${INPUT_APP}' (not in .github/upstreams.json)" >&2
+              exit 1
+            fi
+            apps="${INPUT_APP}"
+          fi
+          built=0
           while IFS= read -r app; do
             [ -n "${app}" ] || continue
-            [ -d "${app}" ] || { echo "error: unknown App directory '${app}'" >&2; exit 1; }
-            [ -f "${app}/Dockerfile" ] || { echo "error: ${app}/Dockerfile not found" >&2; exit 1; }
-            if [ -n "${INPUT_APP}" ] && [ "${app}" != "${INPUT_APP}" ]; then
+            if [ ! -f "${app}/Dockerfile" ]; then
+              if [ -n "${INPUT_APP}" ]; then
+                echo "error: ${app}/Dockerfile not found" >&2
+                exit 1
+              fi
               continue
             fi
             image=$(sed -nE 's/^[[:space:]]*image:[[:space:]]*"?([^"[:space:]]+)"?.*/\1/p' "${app}/config.yaml" | head -n1)
@@ -62,4 +73,8 @@ jobs:
               --cache-to "type=gha,mode=max,scope=${app}" \
               -t "${image}:${version}" \
               "${app}"
-          done < <(find . -mindepth 1 -maxdepth 1 -type d ! -name . -printf '%f\n' | sort)
+            built=1
+          done <<< "${apps}"
+          if [ "${built}" -eq 0 ]; then
+            echo "No wrapper images to build"
+          fi
