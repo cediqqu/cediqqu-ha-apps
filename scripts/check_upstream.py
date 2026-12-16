@@ -209,8 +209,9 @@ def verify_registry_tag(cfg: dict[str, Any], tag: str) -> None:
     )
     if status != 200:
         snippet = body.decode("utf-8", "replace")[:200].strip()
+        upstream_image = cfg.get("upstream_image") or cfg.get("image") or repository
         raise UpdateError(
-            f"Image tag {cfg['image']}:{tag} is not available in the registry "
+            f"Image tag {upstream_image}:{tag} is not available in the registry "
             f"(HTTP {status}): {snippet}"
         )
     try:
@@ -222,8 +223,9 @@ def verify_registry_tag(cfg: dict[str, Any], tag: str) -> None:
     required = set(cfg.get("required_platforms") or [])
     missing = sorted(required - platforms)
     if missing:
+        upstream_image = cfg.get("upstream_image") or cfg.get("image") or repository
         raise UpdateError(
-            f"Image tag {cfg['image']}:{tag} is missing required platforms: "
+            f"Image tag {upstream_image}:{tag} is missing required platforms: "
             f"{', '.join(missing)} (found: {', '.join(sorted(platforms)) or 'none'})"
         )
 
@@ -377,7 +379,9 @@ def process_app(
     if not current_version:
         raise UpdateError(f"{config_path.relative_to(ROOT)} has no 'version'")
     configured_image = read_yaml_scalar(config_text, "image")
-    expected_image = cfg.get("image")
+    expected_image = (
+        cfg.get("app_image") or cfg.get("upstream_image") or cfg.get("image")
+    )
     if expected_image and configured_image != expected_image:
         raise UpdateError(
             f"{app}: config.yaml image {configured_image!r} does not match "
@@ -413,6 +417,32 @@ def process_app(
     return "updated", f"- `{app}`: updated `{current_version}` -> `{version}`"
 
 
+def commit_pending_app(app: str) -> str:
+    """Commit config.yaml/CHANGELOG.md changes already written for one App."""
+    config_path = ROOT / app / "config.yaml"
+    changelog_path = ROOT / app / "CHANGELOG.md"
+    if not config_path.is_file():
+        raise UpdateError(f"Missing {config_path.relative_to(ROOT)}")
+    version = read_yaml_scalar(config_path.read_text(encoding="utf-8"), "version")
+    if not version:
+        raise UpdateError(f"{config_path.relative_to(ROOT)} has no 'version'")
+    files = [config_path]
+    if changelog_path.is_file():
+        files.append(changelog_path)
+    relative = [str(path.relative_to(ROOT)) for path in files]
+    status = subprocess.run(
+        ["git", "-C", str(ROOT), "diff", "--quiet", "--", *relative],
+        check=False,
+        text=True,
+        capture_output=True,
+    )
+    if status.returncode == 0:
+        print(f"{app}: no changes to commit")
+        return f"- `{app}`: no changes to commit"
+    commit_changes(app, version, files)
+    return f"- `{app}`: committed update to `{version}`"
+
+
 def write_step_summary(lines: list[str]) -> None:
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
     if not summary_path:
@@ -441,10 +471,17 @@ def main() -> int:
         action="store_true",
         help="Report what would change without writing files or committing",
     )
+    parser.add_argument(
+        "--commit-only",
+        action="store_true",
+        help="Commit config.yaml/CHANGELOG.md changes already written for each App",
+    )
     args = parser.parse_args()
 
     if args.commit and args.dry_run:
         parser.error("--commit and --dry-run cannot be used together")
+    if args.commit_only and (args.commit or args.dry_run):
+        parser.error("--commit-only cannot be combined with --commit or --dry-run")
 
     try:
         config = json.loads(UPSTREAMS_FILE.read_text(encoding="utf-8"))
@@ -469,6 +506,19 @@ def main() -> int:
 
     failed = False
     summary: list[str] = []
+    if args.commit_only:
+        for app in selected:
+            try:
+                line = commit_pending_app(app)
+            except UpdateError as exc:
+                print(f"error: {app}: {exc}", file=sys.stderr)
+                failed = True
+                summary.append(f"- `{app}`: failed ({exc})")
+            else:
+                summary.append(line)
+        write_step_summary(summary)
+        return 1 if failed else 0
+
     for app in selected:
         cfg = apps[app]
         if not isinstance(cfg, dict):

@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+README.md
+README.es.md
+DOCS.md
+DOCS.es.md
+CHANGELOG.md
+translations/

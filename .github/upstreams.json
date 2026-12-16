@@ -5,7 +5,8 @@
       "tag_prefix": "v",
       "registry": "gitea.it-drui.de",
       "repository": "viewit/kx-bridge",
-      "image": "gitea.it-drui.de/viewit/kx-bridge",
+      "upstream_image": "gitea.it-drui.de/viewit/kx-bridge",
+      "app_image": "ghcr.io/cediqqu/kx-bridge-ha",
       "include_prereleases": false,
       "required_platforms": [
         "linux/amd64",

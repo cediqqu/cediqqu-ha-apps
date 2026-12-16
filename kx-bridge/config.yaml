@@ -1,7 +1,7 @@
 name: "KX-Bridge"
 version: "1.0.0-rc2"
 slug: "kx_bridge"
-description: "Moonraker-compatible bridge for the Anycubic Kobra X with a built-in web UI"
+description: "Moonraker-compatible bridge for the Anycubic Kobra X with a web UI in the Home Assistant sidebar"
 url: "https://gitea.it-drui.de/viewit/KX-Bridge-Release"
 arch:
   - aarch64
@@ -10,9 +10,13 @@ init: true
 startup: application
 boot: auto
 stage: stable
-image: "gitea.it-drui.de/viewit/kx-bridge"
-webui: "http://[HOST]:[PORT:7125]"
-watchdog: "tcp://[HOST]:[PORT:7125]"
+image: "ghcr.io/cediqqu/kx-bridge-ha"
+ingress: true
+ingress_port: 8099
+ingress_stream: true
+panel_icon: "mdi:printer-3d"
+panel_title: "KX-Bridge"
+watchdog: "tcp://[HOST]:[PORT:8099]"
 ports:
   "7125/tcp": 7125
   "7126/tcp": null
@@ -20,6 +24,10 @@ ports:
   "7128/tcp": null
   "7129/tcp": null
   "7130/tcp": null
+options:
+  public_base_url: ""
+schema:
+  public_base_url: "str?"
 map:
   - type: data
     path: /app/data

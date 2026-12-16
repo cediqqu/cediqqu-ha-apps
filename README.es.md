@@ -2,7 +2,7 @@
 
 Repositorio público de [Apps de Home Assistant](https://contributors.home-assistant.io/apps/) (antiguos add-ons) para instalaciones de Home Assistant OS y Supervised.
 
-Cada App envuelve una imagen Docker upstream sin reconstruirla. Un workflow programado de GitHub Actions revisa cada 6 horas las releases estables upstream, comprueba que el tag multi-arquitectura correspondiente existe en el registro y actualiza la versión y el changelog de la App. Home Assistant ofrece entonces la actualización a todos los usuarios.
+Cada App empaqueta una imagen Docker upstream para Home Assistant. Las Apps pueden usar la imagen upstream directamente o construir una imagen envoltorio ligera cuando la interfaz web upstream necesita ayuda para funcionar dentro de Home Assistant (por ejemplo, para ingress / barra lateral). Un workflow programado de GitHub Actions revisa cada 6 horas las releases estables upstream, comprueba que el tag multi-arquitectura existe en el registro, construye y publica la imagen envoltorio si hace falta, y actualiza la versión y el changelog de la App. Home Assistant ofrece entonces la actualización a todos los usuarios.
 
 [Read in English](README.md)
 
@@ -10,9 +10,9 @@ Cada App envuelve una imagen Docker upstream sin reconstruirla. Un workflow prog
 
 ## Apps
 
-| App | Descripción | Web UI / API | Puertos opcionales |
+| App | Descripción | Web UI / barra lateral | API / puertos opcionales |
 | --- | --- | --- | --- |
-| [KX-Bridge](kx-bridge/README.es.md) | Puente compatible con Moonraker para la Anycubic Kobra X con interfaz web propia, para usar con OrcaSlicer. | `7125/tcp` | `7126-7130/tcp` para impresoras adicionales |
+| [KX-Bridge](kx-bridge/README.es.md) | Puente compatible con Moonraker para la Anycubic Kobra X con interfaz web propia, para usar con OrcaSlicer. | Panel ingress + **Show in sidebar** | `7125/tcp`, opcionales `7126-7130/tcp` para impresoras adicionales |
 
 ## Instalación
 
@@ -28,13 +28,25 @@ No hace falta token ni secreto: tanto el repositorio como las imágenes pública
 
 - `.github/upstreams.json` describe, para cada App, dónde están las releases upstream y qué imagen hay que verificar.
 - [`scripts/check_upstream.py`](scripts/check_upstream.py) consulta la última release estable, quita el prefijo configurado del tag (para KX-Bridge, `v1.0.0-rc2` se convierte en el tag de imagen `1.0.0-rc2`), comprueba que el tag existe en el registro con las plataformas necesarias y actualiza la `version` de `config.yaml` y el `CHANGELOG.md` de la App con las notas de la release upstream.
-- [`.github/workflows/check-upstreams.yml`](.github/workflows/check-upstreams.yml) ejecuta el script cada 6 horas y de forma manual, y hace commit y push de los cambios.
+- [`.github/workflows/check-upstreams.yml`](.github/workflows/check-upstreams.yml) ejecuta el script cada 6 horas y de forma manual. Si la carpeta de una App actualizada contiene un `Dockerfile`, primero construye y publica la imagen envoltorio (`<image>:<version>`, linux/amd64 + linux/arm64, argumento de build `BUILD_VERSION`) en GitHub Container Registry, y solo después hace commit y push del cambio de versión. Así ningún usuario ve una actualización cuya imagen aún no existe.
+- [`.github/workflows/build-images.yml`](.github/workflows/build-images.yml) construye y publica las imágenes envoltorio para las versiones actuales de `config.yaml` de forma manual (para la primera publicación o tras cambiar archivos del envoltorio y subir la versión de la App).
+
+## Soporte de ingress / barra lateral en las Apps
+
+Las apps de Home Assistant que sirven una interfaz web mediante ingress deben usar URLs relativas (o prefijar las URLs absolutas con la ruta de ingress), porque la interfaz se sirve bajo `/api/hassio_ingress/<token>/`. KX-Bridge upstream usa URLs absolutas desde la raíz, por lo que su carpeta de App contiene:
+
+- `Dockerfile` — envuelve la imagen upstream y añade nginx;
+- `rootfs/` — proxy nginx de ingress (puerto 8099, solo acepta la dirección del Supervisor `172.30.32.2`), parche de compatibilidad de la UI y entrypoint;
+- `config.yaml` — `ingress: true`, `ingress_port: 8099`, `ingress_stream: true` (subidas de G-code en streaming), `panel_icon` y `panel_title` para la barra lateral.
+
+Las nuevas apps deben usar una imagen upstream con soporte nativo de ingress o seguir el mismo patrón de envoltorio.
 
 ## Añadir otra App a este repositorio
 
 1. Crea una carpeta con el slug de la App, por ejemplo `my-app/`, con al menos `config.yaml`, `README.md` y `DOCS.md`.
 2. En `config.yaml`, pon `image` como la imagen del registro **sin tag** y `version` como el tag que quieras fijar. El Supervisor siempre descarga el tag de imagen que coincide con `version`.
-3. Añade una entrada a `.github/upstreams.json`:
+3. Si la App necesita una imagen envoltorio (p. ej. soporte de ingress o paquetes extra), añade un `Dockerfile` que tome `ARG BUILD_VERSION` y lo use como tag de la imagen upstream, pon `image` a `ghcr.io/cediqqu/<nombre>`, activa `ingress: true` y ejecuta una vez el workflow **Build wrapper images** para publicar la versión actual.
+4. Añade una entrada a `.github/upstreams.json`:
 
 ```json
 {
@@ -44,7 +56,8 @@ No hace falta token ni secreto: tanto el repositorio como las imágenes pública
       "tag_prefix": "v",
       "registry": "ghcr.io",
       "repository": "owner/image",
-      "image": "ghcr.io/owner/image",
+      "upstream_image": "ghcr.io/owner/image",
+      "app_image": "ghcr.io/owner/image",
       "include_prereleases": false,
       "required_platforms": ["linux/amd64", "linux/arm64"],
       "release_url_template": "https://example.org/releases/tag/{tag}"
@@ -53,7 +66,7 @@ No hace falta token ni secreto: tanto el repositorio como las imágenes pública
 }
 ```
 
-4. Ejecuta `python3 scripts/check_upstream.py --app my-app --dry-run` para probar la comprobación en local y luego abre un pull request o lanza el workflow manualmente.
+5. Ejecuta `python3 scripts/check_upstream.py --app my-app --dry-run` para probar la comprobación en local y luego abre un pull request o lanza el workflow manualmente.
 
 ## Licencia
 

@@ -1,0 +1,65 @@
+name: Build wrapper images
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: "App slug to build (empty = all Apps with a Dockerfile)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: build-wrapper-images
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and push wrapper images for the current App versions
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push wrapper images
+        env:
+          INPUT_APP: ${{ inputs.app }}
+        run: |
+          set -euo pipefail
+          while IFS= read -r app; do
+            [ -n "${app}" ] || continue
+            [ -d "${app}" ] || { echo "error: unknown App directory '${app}'" >&2; exit 1; }
+            [ -f "${app}/Dockerfile" ] || { echo "error: ${app}/Dockerfile not found" >&2; exit 1; }
+            if [ -n "${INPUT_APP}" ] && [ "${app}" != "${INPUT_APP}" ]; then
+              continue
+            fi
+            image=$(sed -nE 's/^[[:space:]]*image:[[:space:]]*"?([^"[:space:]]+)"?.*/\1/p' "${app}/config.yaml" | head -n1)
+            version=$(sed -nE 's/^[[:space:]]*version:[[:space:]]*"?([^"[:space:]]+)"?.*/\1/p' "${app}/config.yaml" | head -n1)
+            if [ -z "${image}" ] || [ -z "${version}" ]; then
+              echo "error: could not read image/version from ${app}/config.yaml" >&2
+              exit 1
+            fi
+            echo "Building ${image}:${version} from ${app} (upstream tag ${version})"
+            docker buildx build \
+              --push \
+              --platform linux/amd64,linux/arm64 \
+              --build-arg BUILD_VERSION="${version}" \
+              --cache-from "type=gha,scope=${app}" \
+              --cache-to "type=gha,mode=max,scope=${app}" \
+              -t "${image}:${version}" \
+              "${app}"
+          done < <(find . -mindepth 1 -maxdepth 1 -type d ! -name . -printf '%f\n' | sort)

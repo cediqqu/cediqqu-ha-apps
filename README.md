@@ -2,7 +2,7 @@
 
 A public repository of [Home Assistant Apps](https://contributors.home-assistant.io/apps/) (formerly add-ons) for Home Assistant OS and Supervised installations.
 
-Each App wraps an upstream Docker image without rebuilding it. A scheduled GitHub Actions workflow checks the upstream stable releases every 6 hours, verifies the matching multi-architecture image tag exists, and updates the App version and changelog. Home Assistant then offers the update to every user.
+Each App packages an upstream Docker image for Home Assistant. Apps can either use the upstream image directly or build a thin wrapper image from it when the upstream web UI needs help to run inside Home Assistant (for example for ingress / sidebar support). A scheduled GitHub Actions workflow checks the upstream stable releases every 6 hours, verifies the matching multi-architecture image tag exists, builds and pushes any wrapper image, and updates the App version and changelog. Home Assistant then offers the update to every user.
 
 [Leer en español](README.es.md)
 
@@ -10,9 +10,9 @@ Each App wraps an upstream Docker image without rebuilding it. A scheduled GitHu
 
 ## Apps
 
-| App | Description | Web UI / API | Optional ports |
+| App | Description | Web UI / sidebar | API / optional ports |
 | --- | --- | --- | --- |
-| [KX-Bridge](kx-bridge/README.md) | Moonraker-compatible bridge for the Anycubic Kobra X with a built-in web UI, for use with OrcaSlicer. | `7125/tcp` | `7126-7130/tcp` for additional printers |
+| [KX-Bridge](kx-bridge/README.md) | Moonraker-compatible bridge for the Anycubic Kobra X with a built-in web UI, for use with OrcaSlicer. | Ingress panel + **Show in sidebar** | `7125/tcp`, optional `7126-7130/tcp` for additional printers |
 
 ## Installation
 
@@ -28,13 +28,25 @@ There is no need to add a repository secret or token: the repository and the ref
 
 - `.github/upstreams.json` describes, for each App, where to find the upstream releases and the container image to verify.
 - [`scripts/check_upstream.py`](scripts/check_upstream.py) checks the newest stable release, strips the configured tag prefix (for KX-Bridge, `v1.0.0-rc2` becomes image tag `1.0.0-rc2`), verifies the tag exists in the registry with the required platforms, and updates the App `config.yaml` version plus its `CHANGELOG.md` with the upstream release notes.
-- [`.github/workflows/check-upstreams.yml`](.github/workflows/check-upstreams.yml) runs the script every 6 hours and on manual dispatch, then commits and pushes any changes.
+- [`.github/workflows/check-upstreams.yml`](.github/workflows/check-upstreams.yml) runs the script every 6 hours and on manual dispatch. If an updated App folder contains a `Dockerfile`, it first builds and pushes the wrapper image (`<image>:<version>`, linux/amd64 + linux/arm64, build arg `BUILD_VERSION`) to GitHub Container Registry, and only then commits and pushes the version bump. That way users never see an update whose image does not exist yet.
+- [`.github/workflows/build-images.yml`](.github/workflows/build-images.yml) builds and pushes wrapper images for the current `config.yaml` versions on manual dispatch (used for the first publish or after changing wrapper files and bumping the App version).
+
+## Ingress / sidebar support in Apps
+
+Home Assistant apps that serve a web UI under ingress must use relative URLs (or prefix absolute URLs with the ingress path), because the interface is served under `/api/hassio_ingress/<token>/`. KX-Bridge upstream uses root-absolute URLs, so its App folder contains:
+
+- `Dockerfile` — wraps the upstream image and adds nginx;
+- `rootfs/` — nginx ingress proxy (port 8099, only accepts the Supervisor address `172.30.32.2`), UI compatibility patch and entrypoint;
+- `config.yaml` — `ingress: true`, `ingress_port: 8099`, `ingress_stream: true` (streamed G-code uploads), `panel_icon` and `panel_title` for the sidebar.
+
+New apps should either use an upstream image with native ingress support or follow the same wrapper pattern.
 
 ## Adding another App to this repository
 
 1. Create a folder with the App slug, for example `my-app/`, containing at least `config.yaml`, `README.md` and `DOCS.md`.
 2. In `config.yaml`, set `image` to the registry image **without a tag** and `version` to the tag you want to pin. The Supervisor always pulls the image tag that matches `version`.
-3. Add an entry to `.github/upstreams.json`:
+3. If the App needs a wrapper image (e.g. ingress support or extra packages), add a `Dockerfile` that takes `ARG BUILD_VERSION` and uses it as the upstream image tag, set `image` to `ghcr.io/cediqqu/<name>`, set `ingress: true`, and run the **Build wrapper images** workflow once to publish the current version.
+4. Add an entry to `.github/upstreams.json`:
 
 ```json
 {
@@ -44,7 +56,8 @@ There is no need to add a repository secret or token: the repository and the ref
       "tag_prefix": "v",
       "registry": "ghcr.io",
       "repository": "owner/image",
-      "image": "ghcr.io/owner/image",
+      "upstream_image": "ghcr.io/owner/image",
+      "app_image": "ghcr.io/owner/image",
       "include_prereleases": false,
       "required_platforms": ["linux/amd64", "linux/arm64"],
       "release_url_template": "https://example.org/releases/tag/{tag}"
@@ -53,7 +66,7 @@ There is no need to add a repository secret or token: the repository and the ref
 }
 ```
 
-4. Run `python3 scripts/check_upstream.py --app my-app --dry-run` to test the check locally, then open a pull request or dispatch the workflow manually.
+5. Run `python3 scripts/check_upstream.py --app my-app --dry-run` to test the check locally, then open a pull request or dispatch the workflow manually.
 
 ## License
 

@@ -1,7 +1,11 @@
+configuration:
+  public_base_url:
+    name: "URL del puente accesible desde la impresora"
+    description: "URL opcional que la impresora puede alcanzar para descargar el G-code, p. ej. http://192.168.1.50:7125. Solo es necesaria si al imprimir archivos subidos desde el panel de Home Assistant la impresora no puede resolver el nombre de host con el que se abrió Home Assistant."
 network:
-  "7125/tcp": "Interfaz web y API Moonraker para la primera impresora (la usa OrcaSlicer)"
-  "7126/tcp": "Interfaz web y API para la segunda impresora (opcional)"
-  "7127/tcp": "Interfaz web y API para la tercera impresora (opcional)"
-  "7128/tcp": "Interfaz web y API para la cuarta impresora (opcional)"
-  "7129/tcp": "Interfaz web y API para la quinta impresora (opcional)"
-  "7130/tcp": "Interfaz web y API para la sexta impresora (opcional)"
+  "7125/tcp": "Interfaz web y API Moonraker para la primera impresora (la usa OrcaSlicer y el acceso directo)"
+  "7126/tcp": "Interfaz web y API para la segunda impresora (opcional, acceso directo)"
+  "7127/tcp": "Interfaz web y API para la tercera impresora (opcional, acceso directo)"
+  "7128/tcp": "Interfaz web y API para la cuarta impresora (opcional, acceso directo)"
+  "7129/tcp": "Interfaz web y API para la quinta impresora (opcional, acceso directo)"
+  "7130/tcp": "Interfaz web y API para la sexta impresora (opcional, acceso directo)"
